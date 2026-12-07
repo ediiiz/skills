@@ -28,6 +28,15 @@ Keep installed skills up to date:
 bunx scilla-cli update ediiiz-skills
 ```
 
+## Own Skills
+
+Skills that live in this repo under [`skills/`](skills):
+
+- `self-grilling` — run a grilling session where a fresh-context sub-agent answers in the user's seat; only decisions that need the user get parked
+- `ship-specs` — hands-off: take every `ready-for-agent` spec from spec to merged (self-grill, ticket, implement, verify in a headless browser)
+- `ux-design` — core UI/UX design rules for building, styling, or reviewing interfaces
+- `layerchart` — build and fix charts with LayerChart v2 (Svelte 5 + D3)
+
 ## Included Sources
 
 All references float to the latest upstream commits on their default branch:

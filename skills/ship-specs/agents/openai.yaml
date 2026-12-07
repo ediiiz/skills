@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ship Specs"
+  short_description: "Hands-off: take every ready-for-agent spec to merged. Self-grill, ticket, implement."
+policy:
+  allow_implicit_invocation: false
