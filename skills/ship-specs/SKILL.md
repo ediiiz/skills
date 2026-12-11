@@ -28,6 +28,7 @@ For each spec, dispatch a fresh spec orchestrator on `opus`, in its own worktree
 - [`SPEC-ORCHESTRATOR.md`](SPEC-ORCHESTRATOR.md), as the instructions it follows to the end;
 - the issue tracker and triage label docs you were given;
 - `mode: prepare`, for a preparer only;
+- `idiot-walk: true`, for every full-mode orchestrator, only when the user asked for an idiot walk with this run;
 - `concurrency: 1`, for a replacement after an out-of-memory death only.
 
 **Pipeline.** Stages 1 and 2 (finalize, ticket) write only to the tracker, so they overlap a build safely:
