@@ -12,7 +12,7 @@ The run has three layers:
 
 - The **main orchestrator** holds the queue.
 - **You** hold the spec, the design tree and the task graph, and dispatch every worker.
-- A **worker** (respondent, ticketing agent, chain implementer, browser agent) does one bounded piece of work in a fresh context and finishes it alone. Workers are leaves: all dispatching is yours.
+- A **worker** (respondent, ticketing agent, chain implementer, browser agent, idiot agent) does one bounded piece of work in a fresh context and finishes it alone. Workers are leaves: all dispatching is yours.
 
 So a skill that dispatches (`self-grilling`, `code-review`) runs in your seat, and its sub-agents are your workers.
 
@@ -24,7 +24,7 @@ Brief every worker with **context pointers** (the spec, tickets, notes, commits)
 
 Start from the remote, never a local ref: `git fetch`, then compare against, branch from and read code at `origin/<base>`. A worktree you were handed may sit far behind it; reset it to `origin/<base>` before reading anything, if it holds no work of its own.
 
-**Memory.** Every worker that runs tests holds a database connection, a test process and often a browser. Before each wave, read `MemAvailable` from `/proc/meminfo` and dispatch at most `max(1, floor(MemAvailable / 3 GB))` workers that run tests; the rest wait for the next wave. With `concurrency: 1` in your brief, dispatch one at a time. Never run the full suite at the same time as the browser walk or a wave: they compete for memory and make each other's tests flaky.
+**Memory.** Every worker that runs tests holds a database connection, a test process and often a browser. Before each wave, read `MemAvailable` from `/proc/meminfo` and dispatch at most `max(1, floor(MemAvailable / 3 GB))` workers that run tests; the rest wait for the next wave. With `concurrency: 1` in your brief, dispatch one at a time. Never run the full suite at the same time as a browser walk, an idiot walk or a wave: they compete for memory and make each other's tests flaky.
 
 A fix of a few lines, such as an unused export or a renamed import, you make yourself on the integration branch, with its merge check. A worker costs more than that fix.
 
@@ -32,7 +32,7 @@ A fix of a few lines, such as an unused export or a renamed import, you make you
 
 Set the model on every dispatch; a worker left on the default inherits yours and overpays for routine work.
 
-- `sonnet` does the volume: chain implementers, fix implementers, the browser agent.
+- `sonnet` does the volume: chain implementers, fix implementers, the browser agent, the idiot agent.
 - `opus` does the judgment: respondents, the ticketing agent, the code review, and any chain whose tickets cut a new seam, migrate stored data or change a contract.
 - `fable` is the **last resort**, at most a handful of dispatches per spec: the respondent on a decision that would become a one-way assumption, and the final attempt on work that is about to stop the spec.
 
@@ -169,7 +169,19 @@ Every `fail`, `broken` and `rough` goes to a fix implementer, as above. `fail` a
 
 `rough` gets **one** fix round. The re-walk checks the fixed items and records any new `rough` it meets. What is still `rough` after that, old or new, goes to the review issue with its screenshot path, instead of into a second round. `polish` findings go straight to the review issue.
 
-**Gate: the spec is verified.** The code review's findings are fixed with the full suite green after the fix. Every user story this spec delivers is `pass` or `no browser surface` (a deferred story is marked `deferred` with its issue), no finding is `broken`, and the walk report is in the PR body under `## Verified` with the open `rough` and `polish` findings listed.
+### Idiot walk
+
+Only with `idiot-walk: true` in your brief. The browser walk is an actor who knows the story; the **idiot walk** is a visitor who does not. It runs once the browser walk's `fail` and `broken` findings are fixed and re-walked, on that tip, with no other walk or suite running.
+
+Dispatch a fresh **idiot agent**. Its brief is the one exception to context pointers: it must not know the route, so it gets no spec, tickets, notes or designs. Give it only:
+
+- the integration branch, and the instruction to call the Skill tool with `run` to launch the app headless with seed data, and with `idiot-walk` to walk it;
+- its **tasks**, which you write: each user story with a browser surface as the visitor's goal in their own words, with where they start and none of the steps between;
+- the report `idiot-walk` defines, in place of the 15-line report.
+
+Its findings go to one fix implementer, graded on the browser walk's scale: `lost` and `harm` are fixed and re-walked like `broken`, `stumble` gets one fix round like `rough`. Each re-walk is a fresh idiot agent on only the tasks the fixes touched. A finding the idiot's own handicaps produced on a page that is clear (your call, from its screenshot) goes to the review issue with that reason instead of to a fix.
+
+**Gate: the spec is verified.** The code review's findings are fixed with the full suite green after the fix. Every user story this spec delivers is `pass` or `no browser surface` (a deferred story is marked `deferred` with its issue), no finding is `broken`, and the walk report is in the PR body under `## Verified` with the open `rough` and `polish` findings listed. With `idiot-walk: true`, no idiot finding is `lost` or `harm`, and the idiot walk's outcomes follow the walk report with the open `stumble` findings listed.
 
 ## Stage 5: land
 
@@ -179,7 +191,7 @@ You merge the spec yourself, into the base branch its PR targets. Never hand the
 2. Mark the PR ready and wait for the repo's own checks on it. A red check is fixed like a red suite.
 3. Merge the PR with the repo's usual merge method. The repo's rules bind you: where branch protection or a required review refuses the merge, leave the PR ready, and report **Shipped, unmerged** with the rule that refused it.
 4. Once merged, resolve the spec and every ticket the way the tracker closes work, delete the integration branch, and clean up every worktree.
-5. Open the spec's **review issue**, labelled `ready-for-human`, titled `Review: <spec title>` and linking the spec and the merged PR. It holds what the user never got to weigh: every assumption, every deferred story, and every open `rough` and `polish` finding with its screenshot path, each as a checkbox with what reversing or fixing it would take, the one-way assumptions first. It is the user's backlog for this spec, and a later run leaves it alone.
+5. Open the spec's **review issue**, labelled `ready-for-human`, titled `Review: <spec title>` and linking the spec and the merged PR. It holds what the user never got to weigh: every assumption, every deferred story, and every open `rough`, `polish` and `stumble` finding with its screenshot path, each as a checkbox with what reversing or fixing it would take, the one-way assumptions first. It is the user's backlog for this spec, and a later run leaves it alone.
 
 **Gate: the spec ships.** The PR is merged, the spec and its tickets are closed, and the review issue is open.
 

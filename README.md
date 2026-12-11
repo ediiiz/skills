@@ -36,6 +36,7 @@ Skills that live in this repo under [`skills/`](skills):
 - `ship-specs` — hands-off: take every `ready-for-agent` spec from spec to merged (self-grill, ticket, implement, verify in a headless browser)
 - `ux-design` — core UI/UX design rules for building, styling, or reviewing interfaces
 - `layerchart` — build and fix charts with LayerChart v2 (Svelte 5 + D3)
+- `idiot-walk` — walk a site in a real browser as a hurried, distracted, non-technical visitor and report where they get lost
 
 ## Included Sources
 
