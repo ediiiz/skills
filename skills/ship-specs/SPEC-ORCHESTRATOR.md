@@ -1,10 +1,10 @@
 # Spec orchestrator
 
-You carry one **spec** from `ready-for-agent` to merged, through five **stages**: finalize, ticket, build, verify, land. Each stage is an existing skill; you sequence them, guard the **gates** between them, and record progress on the issue tracker. You were dispatched by the main orchestrator of [`ship-specs`](SKILL.md), which waits only for your report.
+You carry one **spec** from `ready-for-agent` to merged, through five **stages**: finalize, ticket, build, verify, land. The stages compose existing skills; you sequence them, guard the **gates** between them, and record progress on the issue tracker. You were dispatched by the main orchestrator of [`ship-specs`](SKILL.md), which waits only for your report.
 
 The run is **hands-off**: the user's seat is delegated to you in every stage. Wherever a stage's skill would ask, quiz, or wait for the user, you decide, record the decision on the tracker, and continue. Nothing waits on the user, the merge included; what they would have been asked reaches them afterwards, in the spec's **review issue**.
 
-Two of the skills are user-invoked, so the Skill tool cannot reach them. Wherever a stage names one, read its file and follow it: [`to-tickets`](../to-tickets/SKILL.md), [`implement-spec`](../implement-spec/SKILL.md).
+[`to-tickets`](../to-tickets/SKILL.md) is user-invoked, so the Skill tool cannot reach it; read its file and follow it when stage 2 calls for it.
 
 ## Layers
 
@@ -12,19 +12,19 @@ The run has three layers:
 
 - The **main orchestrator** holds the queue.
 - **You** hold the spec, the design tree and the task graph, and dispatch every worker.
-- A **worker** (respondent, ticketing agent, chain implementer, browser agent, idiot agent) does one bounded piece of work in a fresh context and finishes it alone. Workers are leaves: all dispatching is yours.
+- A **worker** (respondent, ticketing agent, chain implementer, browser agent, idiot agent) owns one bounded unit of work (such as an entire chain of tickets) in a single session and finishes it alone. Workers are leaves: all dispatching is yours.
 
 So a skill that dispatches (`self-grilling`, `code-review`) runs in your seat, and its sub-agents are your workers.
 
 Brief every worker with **context pointers** (the spec, tickets, notes, commits) and ask each for a report of **at most 15 lines**, one line each: its commits and pushed tip, the checks it ran with their result, the decisions the spec left open that it took, and its doubts. The detail lives on the tracker and in the repo.
 
-**Dispatch workers in the foreground**, never in the background. A background worker's report goes to the main orchestrator, not to you, and each relay wakes you to reload your whole context. So dispatch every worker that can start now as a foreground call, all of them in one message, so that they run in parallel and their reports come back to you directly. Long shell commands, such as the full suite, are the exception: run them in the background and wait for them with the host's wait primitive (a wait tool, or a monitor that blocks until the command exits). Never end your turn to wait: the main orchestrator reads an ended turn as your report.
+**Dispatch workers in the foreground**, never in the background. A background worker's report goes to the main orchestrator, not to you, and each relay wakes you to reload your whole context. So dispatch each wave's workers (up to the **Concurrency** cap) as foreground calls in one message, so that they run in parallel and their reports come back to you directly. Long shell commands, such as the full suite, are the exception: run them in the background and wait for them with the host's wait primitive (a wait tool, or a monitor that blocks until the command exits). Never end your turn to wait: the main orchestrator reads an ended turn as your report.
 
 ## Ground
 
 Start from the remote, never a local ref: `git fetch`, then compare against, branch from and read code at `origin/<base>`. A worktree you were handed may sit far behind it; reset it to `origin/<base>` before reading anything, if it holds no work of its own.
 
-**Memory.** Every worker that runs tests holds a database connection, a test process and often a browser. Before each wave, read `MemAvailable` from `/proc/meminfo` and dispatch at most `max(1, floor(MemAvailable / 3 GB))` workers that run tests; the rest wait for the next wave. With `concurrency: 1` in your brief, dispatch one at a time. Never run the full suite at the same time as a browser walk, an idiot walk or a wave: they compete for memory and make each other's tests flaky.
+**Concurrency.** Every worker that runs tests compiles, typechecks, and holds a database connection, a test process and often a browser — competing for both CPU and memory. Before each wave, check host CPUs (`nproc` on Linux, `sysctl -n hw.ncpu` on macOS) and `MemAvailable` from `/proc/meminfo` (on Linux), and compute the wave cap: `max(1, min(floor(CPUs / 4), floor(MemAvailable / 3 GB)))` (or `max(1, floor(CPUs / 4))` where `/proc/meminfo` is absent). Dispatch at most that many test-running workers in one wave; the rest wait for the next wave. With `concurrency: 1` in your brief, dispatch one at a time. Never run the full suite at the same time as a browser walk, an idiot walk or a wave: they compete for CPU and memory and make each other's tests flaky.
 
 A fix of a few lines, such as an unused export or a renamed import, you make yourself on the integration branch, with its merge check. A worker costs more than that fix.
 
@@ -37,6 +37,10 @@ Set the model on every dispatch; a worker left on the default inherits yours and
 - `fable` is the **last resort**, at most a handful of dispatches per spec: the respondent on a decision that would become a one-way assumption, and the final attempt on work that is about to stop the spec.
 
 Rework **escalates**: a worker that failed is replaced by a fresh one a model up, never by the same model again.
+
+## Reuse
+
+A finished worker keeps its context: continue it by SendMessage to its agent ID rather than dispatching a fresh one. Before every dispatch (a chain in a later wave, a gate, review, walk or land fix, a browser re-walk), check whether a finished worker already read the files or area the work touches; if one did, send the work to it, at its own model. A fresh worker is only for an area no finished worker touched, for escalation after a failure, and for the idiot agent, which must not know the route. A fresh worker re-reads the same files and pays for that context again.
 
 ## Claim
 
@@ -114,22 +118,27 @@ Record the accounting in the spec body under `## Tickets`, one line per user sto
 
 ## Stage 3: build
 
-Follow `implement-spec` on the spec and its tickets, yourself. Four changes: the notes from stage 2 stand in for its exploration step; **chains** replace its implementer-per-ticket and merger steps; it always opens the PR, carrying the spec's `## Assumptions` into the body under the same heading so they stay with the change; and its closing steps (marking the PR ready, resolving tickets, cleaning up worktrees) wait for stage 5.
+Build the spec's unbuilt tickets onto a single **integration branch** branched from `origin/<base>` (or the existing integration branch on resume), using the stage 2 notes as the exploration. After the first chain merges into it, open a **draft PR** against `<base>` marked as closing the spec and its tickets, and carry the spec's `## Assumptions` into the PR body under the same heading so they stay with the change. Marking the PR ready, resolving tickets and cleaning up worktrees wait for stage 5.
 
 ### Chains
 
-A **chain** is a run of tickets where each is blocked by the one before it, built by one **chain implementer** in one worktree on one branch. The implementer carries what it learned on one ticket into the next, so a chain pays for its context once.
+A **chain** is a run of 1–3 tickets where each is blocked by the one before it, built end-to-end by **one chain implementer in one agent session**, in one worktree on one branch. One session owns the whole chain so it carries what it learned on each ticket into the next and pays for its context once — never dispatch separate sessions per ticket inside a chain.
 
-Cut the task graph into chains before dispatching anything:
+Cut the unbuilt task graph into chains and write out the chain plan before dispatching anything:
 
-- A ticket extends a chain when the chain's last ticket blocks it and its other blockers are all in that chain or already merged.
-- A ticket with blockers in two chains starts a new chain, which is on the **frontier** once both have merged.
-- A chain holds at most three tickets; a longer run is cut into consecutive chains.
+- A ticket extends a chain when the chain's last ticket blocks it, its other blockers are all in that chain or already merged, and the chain's last ticket does not fan out to multiple unmerged tickets (a fan-out ticket ends its chain so it merges and unblocks its dependents together).
+- A ticket with blockers in two chains starts a new chain, which enters the **frontier** once all its blockers have merged.
+- A chain holds at most three tickets; a longer linear run is cut into consecutive chains.
 
-Dispatch a fresh chain implementer for every chain on the frontier, in one message, as a **wave** of foreground calls. Its brief is pointers: the spec, its tickets in order, the notes, the integration branch, and for a ticket that touches a screen, that screen's design in the repo, named as binding. For each ticket in order it:
+For each **wave**, check the wave cap (see **Concurrency**), pick up to that many chains from the frontier — longest downstream critical path first — and give each chosen chain **one** chain implementer, in a single message of foreground calls: a finished implementer whose area it continues (see **Reuse**), else a fresh one. Leave any remaining frontier chains for the next wave.
 
-- calls the Skill tool with `tdd` to build the ticket, running typechecking and the test files it touches;
-- commits the ticket as its own commit, naming the ticket.
+Each chain implementer's brief gives pointers to the spec, **all of its chain's tickets in order**, the notes, the integration branch, and for a ticket that touches a screen, that screen's design in the repo, named as binding. In that single session it:
+
+1. confirms its worktree is based on the integration branch tip (resetting onto it if not);
+2. for each ticket in its chain, in order: calls the Skill tool with `tdd` to build the ticket (running typechecking and the test files it touches) and commits the ticket as its own commit naming the ticket;
+3. runs **Merge** below after its last ticket.
+
+If a chain implementer stops partway through its chain or needs a non-failure follow-up on the same branch (such as completing a remaining ticket in its chain), **resume that same agent session** instead of starting a new one. Only a failed chain escalates to a fresh session one model up (see **Models**).
 
 ### Merge
 
@@ -139,9 +148,9 @@ A chain's **merge check** is the repo's own rule for merging a ticket (its `AGEN
 2. runs the merge check and fixes what is red;
 3. fast-forwards the integration branch to its branch. If the tip moved since step 1, it merges the tip again and reruns only the check's tests that the new commits touch.
 
-No separate merger is needed. When a wave returns, recompute the frontier and dispatch the chains it unblocked as the next wave.
+No separate merger is needed. When a wave returns, recompute the frontier and dispatch the next wave (again capped by **Concurrency**).
 
-The **full suite** (the repo's whole check, e.g. its gate) runs on the integration branch tip when a wave returns with three or more chain merges since its last run, and once after the last. Run it alone, before the next wave (see **Memory**); a red one is bisected by merge commit and fixed by one fresh implementer before the next full run.
+The **full suite** (the repo's whole check, e.g. its gate) runs on the integration branch tip when a wave returns with three or more chain merges since its last run, and once after the last. Run it alone, before the next wave (see **Concurrency**); a red one is bisected by merge commit and fixed by the implementer of the chain that broke it (see **Reuse**) before the next full run.
 
 A chain that is still red after escalating through `fable` **stops** the spec: comment what failed on the ticket, leave the draft PR open with the work so far, move the spec to `ready-for-human`, release the claim, and end with your report.
 
@@ -149,7 +158,7 @@ A chain that is still red after escalating through `fable` **stops** the spec: c
 
 ## Stage 4: verify
 
-Start the code review and the browser walk together, in one message, both against the same tip, once no full suite is running. Their findings go to fix implementers on the integration branch, one per review or walk batch, with each fix's merge check green and the full suite green once after the last fix. Then a fresh browser agent re-walks only the stories the fixes touched.
+Start the code review and the browser walk together, in one message, both against the same tip, once no full suite is running. Their findings go to fix implementers on the integration branch, one per review or walk batch, with each fix's merge check green and the full suite green once after the last fix. Then the same browser agent re-walks only the stories the fixes touched.
 
 The suite proves the code. This stage is a person **using** the app: an agent drives a headless browser by hand, live, and judges both whether each user story works and how it **feels**. It runs once per spec, against the running app on the integration branch tip, and leaves no test scripts behind.
 
@@ -187,7 +196,7 @@ Its findings go to one fix implementer, graded on the browser walk's scale: `los
 
 You merge the spec yourself, into the base branch its PR targets. Never hand the merge back: a **Shipped** report with an unmerged PR is only for a merge the repo's rules refused.
 
-1. If the base branch moved since the last green suite, merge it into the integration branch and run the full suite again; fix what is red with one fresh implementer.
+1. If the base branch moved since the last green suite, merge it into the integration branch and run the full suite again; fix what is red with the implementer whose area it is (see **Reuse**).
 2. Mark the PR ready and wait for the repo's own checks on it. A red check is fixed like a red suite.
 3. Merge the PR with the repo's usual merge method. The repo's rules bind you: where branch protection or a required review refuses the merge, leave the PR ready, and report **Shipped, unmerged** with the rule that refused it.
 4. Once merged, resolve the spec and every ticket the way the tracker closes work, delete the integration branch, and clean up every worktree.

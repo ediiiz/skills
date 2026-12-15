@@ -32,6 +32,7 @@ bunx scilla-cli update ediiiz-skills
 
 Skills that live in this repo under [`skills/`](skills):
 
+- `grilling` — run Matt Pocock’s design interview with fenced code examples in questions and recommendations
 - `self-grilling` — run a grilling session where a fresh-context sub-agent answers in the user's seat; only decisions that need the user get parked
 - `ship-specs` — hands-off: take every `ready-for-agent` spec from spec to merged (self-grill, ticket, implement, verify in a headless browser)
 - `ux-design` — core UI/UX design rules for building, styling, or reviewing interfaces
@@ -44,7 +45,7 @@ All references float to the latest upstream commits on their default branch:
 
 - **Matt Pocock Skills** ([`mattpocock/skills`](https://github.com/mattpocock/skills))
   - `mattpocock/skills/skills/engineering` — engineering workflows (grilling, specs, tickets, TDD, code review, domain modeling, etc.)
-  - `mattpocock/skills/skills/productivity` — productivity & agent workflows (`grill-me`, `handoff`, `writing-for-agents`, etc.)
+  - `mattpocock/skills/skills/productivity` — productivity & agent workflows (`grill-me`, `handoff`, `writing-for-agents`, etc.), excluding `grilling`
 - **Svelte Official Skills** ([`sveltejs/ai-tools`](https://github.com/sveltejs/ai-tools))
   - `sveltejs/ai-tools/tools/skills` — `svelte-code-writer`, `svelte-core-bestpractices`, `svelte-mcp-feedback`
 - **shadcn-svelte Skills** ([`huntabyte/shadcn-svelte`](https://github.com/huntabyte/shadcn-svelte))

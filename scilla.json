@@ -5,7 +5,7 @@
   "homepage": "https://github.com/ediiiz/skills",
   "references": [
     "mattpocock/skills/skills/engineering",
-    "mattpocock/skills/skills/productivity",
+    { "source": "mattpocock/skills/skills/productivity", "exclude": ["grilling"] },
     "sveltejs/ai-tools/tools/skills",
     "huntabyte/shadcn-svelte/skills"
   ]
