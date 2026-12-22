@@ -138,7 +138,7 @@ Build the spec's unbuilt tickets onto a single **integration branch** branched f
 
 ### Chains
 
-A **chain** is a run of 1–3 tickets where each is blocked by the one before it, built end-to-end by **one chain implementer in one agent session**, in one worktree on one branch. One session owns the whole chain so it carries what it learned on each ticket into the next and pays for its context once — never dispatch separate sessions per ticket inside a chain.
+A **chain** is a run of 1–3 tickets where each is blocked by the one before it, built end-to-end by **one chain implementer in one agent session**, in one worktree on one branch. An implementer has **one worktree for the whole spec**: a later chain it continues runs in that same worktree, on a fresh branch from the integration tip, and no two implementers share one. A replaced implementer's worktree goes as soon as its work is merged or given up, the others in stage 5; the full suite, whose build output is the largest thing a worktree holds, runs only in the integration worktree. One session owns the whole chain so it carries what it learned on each ticket into the next and pays for its context once — never dispatch separate sessions per ticket inside a chain.
 
 Cut the unbuilt task graph into chains and write out the chain plan before dispatching anything:
 
