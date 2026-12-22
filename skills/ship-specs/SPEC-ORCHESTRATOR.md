@@ -127,7 +127,13 @@ Dispatch a fresh **ticketing agent** with pointers to the spec and to `to-ticket
 - in "Quiz the user" it publishes the breakdown it would have recommended, as sub-issues of the spec;
 - it saves what its codebase exploration found as markdown **notes** in `~/code/<repo>-notes/spec-<n>/`, outside the repo and outside any session scratchpad, so a later session can read them, and returns the path. Name that path in the `Self-grilled` comment. The notes are the exploration for stage 3, so nobody explores twice.
 
-It also keeps the graph wide: a ticket that blocks three or more others carries only the interface they build against (types, the seam, one adapter and its test), and its depth moves to a ticket of its own that blocks nothing it need not. The critical path is the build's floor.
+**Ticket size.** A ticket is one behaviour that is built, tested and reviewed as a whole, as large as one session can finish well. Every cut costs a handover, a merge and a second reading of the same files, so a cut needs a reason: the parts can be built at the same time, need different models, or do not fit one session together. Before publishing, the agent folds together:
+
+- a ticket into the one it blocks, when nothing else waits for it and both fit one session;
+- tickets that change the same files for the same behaviour;
+- a ticket that only prepares, renames, configures or documents into the ticket that needs it.
+
+Only where three or more tickets would wait for a long one does it split that one: first the interface they build against (types, the seam, one adapter and its test), then the depth, as a ticket that blocks nothing it need not. It returns the list with one line per ticket saying why it is not part of its neighbour.
 
 **Gate: the task graph covers the spec.** When the agent returns, check its tickets against the spec yourself: every blocking edge points at a real ticket, every acceptance scenario is a criterion of exactly one ticket, and every user story is accounted for in exactly one of three ways:
 
@@ -143,13 +149,15 @@ Build the spec's unbuilt tickets onto a single **integration branch** branched f
 
 ### Chains
 
-A **chain** is a run of 1–3 tickets where each is blocked by the one before it, built end-to-end by **one chain implementer in one agent session**, in one worktree on one branch. An implementer has **one worktree for the whole spec**: a later chain it continues runs in that same worktree, on a fresh branch from the integration tip, and no two implementers share one. A replaced implementer's worktree goes as soon as its work is merged or given up, the others in stage 5; the full suite, whose build output is the largest thing a worktree holds, runs only in the integration worktree. One session owns the whole chain so it carries what it learned on each ticket into the next and pays for its context once — never dispatch separate sessions per ticket inside a chain.
+A **chain** is an ordered run of up to four tickets in one area of the code, each blocked only by merged tickets or by earlier ones in the chain, built end-to-end by **one chain implementer in one agent session**, in one worktree on one branch. An implementer has **one worktree for the whole spec**: a later chain it continues runs in that same worktree, on a fresh branch from the integration tip, and no two implementers share one. A replaced implementer's worktree goes as soon as its work is merged or given up, the others in stage 5; the full suite, whose build output is the largest thing a worktree holds, runs only in the integration worktree. One session owns the whole chain so it carries what it learned on each ticket into the next and pays for its context once — never dispatch separate sessions per ticket inside a chain.
 
 Cut the unbuilt task graph into chains and write out the chain plan before dispatching anything:
 
-- A ticket extends a chain when the chain's last ticket blocks it, its other blockers are all in that chain or already merged, and the chain's last ticket does not fan out to multiple unmerged tickets (a fan-out ticket ends its chain so it merges and unblocks its dependents together).
-- A ticket with blockers in two chains starts a new chain, which enters the **frontier** once all its blockers have merged.
-- A chain holds at most three tickets; a longer linear run is cut into consecutive chains.
+- Start with the longest path through the graph and follow it as far as one session can carry, then the longest path through what is left.
+- Neighbours count, not only successors: tickets of one area that do not block each other, and small ones left alone, join one chain.
+- A chain runs on through a ticket that several wait for, as long as at most one other chain has to wait with it. Where two or more would wait, the chain ends there, so that it merges and frees them all, and its implementer goes on with one of them in the next wave (see **Reuse**).
+- A ticket whose blockers sit in two chains starts a new one, which enters the **frontier** once they have merged.
+- A chain of one ticket is the exception. Name its reason in the plan: others wait for it, another model, or an area of its own. When more than half the chains hold one ticket, cut the plan again.
 
 For each **wave**, count the free slots (see **Concurrency**), pick the chains that fit from the frontier — longest downstream critical path first — and give each chosen chain **one** chain implementer, in a single message of foreground calls: a finished implementer whose area it continues (see **Reuse**), else a fresh one. Leave any remaining frontier chains for the next wave.
 
