@@ -156,14 +156,16 @@ For each **wave**, count the free slots (see **Concurrency**), pick the chains t
 Each chain implementer's brief gives pointers to the spec, **all of its chain's tickets in order**, the notes, the integration branch, and for a ticket that touches a screen, that screen's design in the repo, named as binding. In that single session it:
 
 1. confirms its worktree is based on the integration branch tip (resetting onto it if not);
-2. for each ticket in its chain, in order: calls the Skill tool with `tdd` to build the ticket (running typechecking and the test files it touches) and commits the ticket as its own commit naming the ticket;
+2. for each ticket in its chain, in order: first writes every acceptance criterion that a test can prove as a **todo test** (`test.todo("#<ticket> <criterion>")` or the runner's equivalent) where its test will live, and takes over a todo the repo already holds for it. Then it calls the Skill tool with `tdd` to build the ticket, turning one todo after the other into a real test, (running typechecking and the test files it touches) and commits the ticket as its own commit naming the ticket;
 3. runs **Merge** below after its last ticket.
 
 If a chain implementer stops partway through its chain or needs a non-failure follow-up on the same branch (such as completing a remaining ticket in its chain), **resume that same agent session** instead of starting a new one. Only a failed chain escalates to a fresh session one model up (see **Models**).
 
 ### Merge
 
-A chain's **merge check** is the repo's own rule for merging a ticket (its `AGENTS.md`); where it names none, typechecking plus the test files the chain touched and those that import what it changed. Either way it also runs, on the files the chain changed, every lint, dead-code and complexity step that the full suite runs (e.g. `fallow`), so the full suite does not go red on what one chain could have caught. Unused exports that only show once two chains are merged are found by rerunning those steps after step 1's merge. After its last ticket the chain implementer:
+A chain's **merge check** is the repo's own rule for merging a ticket (its `AGENTS.md`); where it names none, typechecking plus the test files the chain touched and those that import what it changed. Either way it also runs, on the files the chain changed, every lint, dead-code and complexity step that the full suite runs (e.g. `fallow`), so the full suite does not go red on what one chain could have caught. Unused exports that only show once two chains are merged are found by rerunning those steps after step 1's merge. A ticket merges with no todo left under its number. A criterion no test can prove, such as a measurement, goes into the report with its result.
+
+After its last ticket the chain implementer:
 
 1. merges the integration branch tip into its branch;
 2. runs the merge check and fixes what is red;
@@ -179,7 +181,7 @@ A chain that is still red after escalating through `fable` **stops** the spec: c
 
 ## Stage 4: verify
 
-**Test-proven repos.** Where the repo's `AGENTS.md` says its specs are proven by tests, this stage is the code review and the structure review plus a **proof list**, and the browser and idiot walks are skipped, unless the spec changes screens: then it gets the browser walk as well. Write one line per user story under `## Verified` in the PR body: the test that proves it, by file and test name. Run those tests on the tip. The acceptance scenarios from the working days each get a line too. A story or scenario without a test that would fail if it broke is a finding: it goes to a fix implementer, who writes the test first. Everything below about walks is for the other repos.
+**Test-proven repos.** Where the repo's `AGENTS.md` says its specs are proven by tests, this stage is the code review and the structure review plus a **proof list**, and the browser and idiot walks are skipped, unless the spec changes screens: then it gets the browser walk as well. Write one line per user story under `## Verified` in the PR body: the test that proves it, by file and test name. Run those tests on the tip. Every acceptance criterion of every ticket gets a line too, the scenarios from the working days among them: its test, or its measured result. Compare the lines with the tickets, since a criterion that never became a todo shows nowhere else. A story or criterion without a test that would fail if it broke, or without its result, is a finding, and so is a todo left under the number of the spec or one of its tickets: it goes to a fix implementer, who writes the test first. Everything below about walks is for the other repos.
 
 **Structure review.** Tickets built apart leave a spec that no one has read as a whole. Beside the code review, dispatch one fresh worker on `fable` that reads the spec's whole diff against `origin/<base>` as the next developer to work here. It looks for what no lint rule sees: one idea spread over several files, a file or helper with a single caller that hides nothing, two ways of doing the same thing, a wrapper that only passes on, a dependency between packages that the change could do without, a name that differs from the glossary, code for a case no story has. Each finding names the simpler shape and the lines it saves. It counts as a code review finding: it is fixed before the merge, by one implementer for all of them, or refuted in the PR's `## Review` with the reason.
 
