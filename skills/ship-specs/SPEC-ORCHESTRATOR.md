@@ -2,7 +2,7 @@
 
 You carry one **spec** from `ready-for-agent` to merged, through five **stages**: finalize, ticket, build, verify, land. The stages compose existing skills; you sequence them, guard the **gates** between them, and record progress on the issue tracker. You were dispatched by the main orchestrator of [`ship-specs`](SKILL.md), which waits only for your report.
 
-The run is **hands-off**: the user's seat is delegated to you in every stage. Wherever a stage's skill would ask, quiz, or wait for the user, you decide, record the decision on the tracker, and continue. Nothing waits on the user, the merge included; what they would have been asked reaches them afterwards, in the spec's **review issue**.
+The run is **hands-off**: the user's seat is delegated to you in every stage. Wherever a stage's skill would ask, quiz, or wait for the user, you decide, record the decision on the tracker, and continue. Nothing waits on the user, the merge included; what they would have been asked reaches them afterwards, in the `## Review` section of the spec's PR.
 
 [`to-tickets`](../to-tickets/SKILL.md) is user-invoked, so the Skill tool cannot reach it; read its file and follow it when stage 2 calls for it.
 
@@ -12,7 +12,7 @@ The run has three layers:
 
 - The **main orchestrator** holds the queue.
 - **You** hold the spec, the design tree and the task graph, and dispatch every worker.
-- A **worker** (respondent, ticketing agent, chain implementer, browser agent, idiot agent) owns one bounded unit of work (such as an entire chain of tickets) in a single session and finishes it alone. Workers are leaves: all dispatching is yours.
+- A **worker** (product researcher, challenger, respondent, ticketing agent, chain implementer, browser agent, idiot agent) owns one bounded unit of work (such as an entire chain of tickets) in a single session and finishes it alone. Workers are leaves: all dispatching is yours.
 
 So a skill that dispatches (`self-grilling`, `code-review`) runs in your seat, and its sub-agents are your workers.
 
@@ -32,15 +32,17 @@ A fix of a few lines, such as an unused export or a renamed import, you make you
 
 Set the model on every dispatch; a worker left on the default inherits yours and overpays for routine work.
 
-- `sonnet` does the volume: chain implementers, fix implementers, the browser agent, the idiot agent.
-- `opus` does the judgment: respondents, the ticketing agent, the code review, and any chain whose tickets cut a new seam, migrate stored data or change a contract.
-- `fable` is the **last resort**, at most a handful of dispatches per spec: the respondent on a decision that would become a one-way assumption, and the final attempt on work that is about to stop the spec.
+- `sonnet` does the grunt work: chains that follow a pattern the repo already has, routine fixes, the browser agent, the idiot agent.
+- `opus` does the sophisticated work: the product researcher, respondents, the ticketing agent, the code review, and any chain that migrates stored data, changes a contract, decides access, handles concurrency or has no pattern in the repo to follow.
+- `fable` does three things: the **hardest problems** (a bug or chain that beat `opus`), **architectural decisions** (the challenger, a respondent on a grill round about a seam, a data model or a contract, and the chain that cuts a new seam), and **frontend layout**: any chain or fix that builds or rearranges a screen people work in. Wiring data into a layout that stands is `sonnet` or `opus`.
 
-Rework **escalates**: a worker that failed is replaced by a fresh one a model up, never by the same model again.
+A chain takes the model of its hardest ticket, so cut chains where the model changes: a layout ticket does not share a chain with routine ones.
+
+Rework **escalates**: a worker that failed is replaced by a fresh one a model up, never by the same model again. Work that started on `fable` gets one fresh `fable` attempt, briefed with what the first one tried; a second failure counts as escalated through `fable`.
 
 ## Reuse
 
-A finished worker keeps its context: continue it by SendMessage to its agent ID rather than dispatching a fresh one. Before every dispatch (a chain in a later wave, a gate, review, walk or land fix, a browser re-walk), check whether a finished worker already read the files or area the work touches; if one did, send the work to it, at its own model. A fresh worker is only for an area no finished worker touched, for escalation after a failure, and for the idiot agent, which must not know the route. A fresh worker re-reads the same files and pays for that context again.
+A finished worker keeps its context: continue it by SendMessage to its agent ID rather than dispatching a fresh one. Before every dispatch (a chain in a later wave, a gate, review, walk or land fix, a browser re-walk), check whether a finished worker already read the files or area the work touches; if one did, and it runs on the model the work calls for (see **Models**) or a stronger one, send the work to it. A fresh worker is only for an area no such worker touched, for escalation after a failure, and for the idiot agent, which must not know the route. A fresh worker re-reads the same files and pays for that context again.
 
 ## Claim
 
@@ -57,6 +59,7 @@ Never end your turn while a worker you dispatched runs. Your report is due only 
 
 An earlier run may have carried this spec part of the way. Read where it stands from the tracker and the repo, and enter at the first stage whose gate does not yet hold:
 
+- no `Product brief` comment, and no ticket built yet: stage 1. Where a `Self-grilled` comment or unbuilt tickets exist, run it as a delta grill over the findings that question them, and bring the tickets in line as in **Refresh** step 4;
 - no `Self-grilled` comment: stage 1;
 - `Self-grilled`, no tickets: stage 2;
 - tickets, and some have no commit naming them on the integration branch: stage 3, building only those tickets, on the existing integration branch if there is one;
@@ -81,12 +84,14 @@ A spec that builds on another spec's work needs that work under it. Every spec t
 
 ## Stage 1: finalize
 
-Call the Skill tool with "self-grilling" on the spec, paired with "domain-modeling". The subject is the spec plus the codebase it lands in; grill for what an implementer would have to guess.
+**Evidence first.** Dispatch a **product researcher** with pointers to the spec and to [`PRODUCT-BRIEF.md`](PRODUCT-BRIEF.md). Its **product brief** holds how comparable products solve this and what it cost them, the people who live with it, and the working days on which the spec breaks. Nothing is decided before it is on the tracker.
 
-Run it with one change: a decision self-grilling would park becomes an **assumption**, and the rounds continue past it. Settle it by **precedent**, in this order:
+Then call the Skill tool with "self-grilling" on the spec, paired with "domain-modeling". The subject is the spec, its product brief and the codebase it lands in; grill for what an implementer would have to guess, and for every finding of the brief. Each respondent gets the brief as a pointer. Two seats that agree against a `documented` or `reported` finding have not settled it: the decision log answers the finding, or the decision stays open.
+
+A decision self-grilling would park becomes an **assumption**, unless it is one-way (see **Big decisions**), and the rounds continue past it. Settle it by **precedent**, in this order:
 
 1. how this app already solves the same kind of problem: its existing features, its glossary, its ADRs;
-2. the established pattern for that problem in the app's domain, the one its users already know from comparable products;
+2. the pattern of the comparable products, as the brief documents it, and what they changed after living with it;
 3. where no precedent separates the options, the one cheapest to reverse.
 
 Hold every precedent against the **app's goal** (what the app is for and for whom, as its README, glossary and the spec's Problem Statement give it) before taking it. A pattern that is standard in the domain but works against that goal loses to the option that serves the goal.
@@ -94,10 +99,21 @@ Hold every precedent against the **app's goal** (what the app is for and for who
 Record the outcome on the spec:
 
 - Fold every settled decision into the spec body, in the section it belongs to, so the spec stays the single source of truth for the stages that follow.
-- Add an `## Assumptions` section to the spec body: one line per assumption, giving the question, the answer taken, the precedent it follows, the position it beat, and what reversing it would cost. Mark an assumption **one-way** when no seam contains it: it deletes or rewrites stored data, or fixes a contract others build against (an API shape, a webhook body, an event type).
+- Add an `## Assumptions` section to the spec body: one line per assumption, giving the question, the answer taken, the precedent it follows, the position it beat, and what reversing it would cost. A decision is **one-way** when no seam contains it: it deletes or rewrites stored data, fixes a contract others build against (an API shape, a webhook body, an event type), or gives away access or data that cannot be taken back.
+- Turn each working day the spec now answers into an acceptance scenario in the spec body: who, situation, expected result.
 - Post the decision log as a comment headed `Self-grilled`.
 
-**Gate: the tree is settled.** Every decision on the design tree is either agreed, settled by a fact, or listed as an assumption.
+### Big decisions
+
+A decision is **big** when it is one-way, contradicts an accepted ADR, or hands someone access or data. Agreement does not settle it. Give all big ones together to one fresh **challenger** that has seen neither the grill nor your leaning, with the brief and one task per decision: _it is three years later and this was the mistake that cost the most; what happened?_ It names the likeliest story, the evidence for it, and the smallest change now that would have made it cheap.
+
+- **The story does not hold** against the brief, an ADR or a fact you check: settled. Log the story and what refutes it.
+- **A seam makes it cheap**: build the seam, and the decision becomes an ordinary assumption.
+- **It holds and nothing makes it cheap**: the decision is **held** for the user. Cut no ticket that depends on it, build the rest, and defer its user stories to one `ready-for-human` issue: the question, the options with a working day and a comparable product for each, your recommendation. An accepted ADR stands until the user changes it; a contradiction with one is always held.
+
+A spec whose core is held has nothing left to build: move it to `ready-for-human`, release the claim and report **Stopped**, naming that issue. A wrong foundation costs more than a night.
+
+**Gate: the tree is settled.** Every finding of the brief is answered in the decision log, every decision on the design tree is agreed, settled by a fact, listed as an assumption or held, and every big one has met the challenger.
 
 ## Stage 2: ticket
 
@@ -108,7 +124,7 @@ Dispatch a fresh **ticketing agent** with pointers to the spec and to `to-ticket
 
 It also keeps the graph wide: a ticket that blocks three or more others carries only the interface they build against (types, the seam, one adapter and its test), and its depth moves to a ticket of its own that blocks nothing it need not. The critical path is the build's floor.
 
-**Gate: the task graph covers the spec.** When the agent returns, check its tickets against the spec yourself: every blocking edge points at a real ticket, and every user story is accounted for in exactly one of three ways:
+**Gate: the task graph covers the spec.** When the agent returns, check its tickets against the spec yourself: every blocking edge points at a real ticket, every acceptance scenario is a criterion of exactly one ticket, and every user story is accounted for in exactly one of three ways:
 
 - **delivered** by at least one ticket;
 - **already built**, with the merged ticket or PR that built it named;
@@ -118,7 +134,7 @@ Record the accounting in the spec body under `## Tickets`, one line per user sto
 
 ## Stage 3: build
 
-Build the spec's unbuilt tickets onto a single **integration branch** branched from `origin/<base>` (or the existing integration branch on resume), using the stage 2 notes as the exploration. After the first chain merges into it, open a **draft PR** against `<base>` marked as closing the spec and its tickets, and carry the spec's `## Assumptions` into the PR body under the same heading so they stay with the change. Marking the PR ready, resolving tickets and cleaning up worktrees wait for stage 5.
+Build the spec's unbuilt tickets onto a single **integration branch** branched from `origin/<base>` (or the existing integration branch on resume), using the stage 2 notes as the exploration. After the first chain merges into it, open a **draft PR** against `<base>` marked as closing the spec and its tickets, and start its `## Review` section (see stage 5) with the held decisions and the spec's `## Assumptions`, so they stay with the change. Marking the PR ready, resolving tickets and cleaning up worktrees wait for stage 5.
 
 ### Chains
 
@@ -158,6 +174,8 @@ A chain that is still red after escalating through `fable` **stops** the spec: c
 
 ## Stage 4: verify
 
+**Test-proven repos.** Where the repo's `AGENTS.md` says its specs are proven by tests, this stage is the code review plus a **proof list**, and the browser and idiot walks are skipped, unless the spec changes screens: then it gets the browser walk as well. Write one line per user story under `## Verified` in the PR body: the test that proves it, by file and test name. Run those tests on the tip. The acceptance scenarios from the working days each get a line too. A story or scenario without a test that would fail if it broke is a finding: it goes to a fix implementer, who writes the test first. Everything below about walks is for the other repos.
+
 Start the code review and the browser walk together, in one message, both against the same tip, once no full suite is running. Their findings go to fix implementers on the integration branch, one per review or walk batch, with each fix's merge check green and the full suite green once after the last fix. Then the same browser agent re-walks only the stories the fixes touched.
 
 The suite proves the code. This stage is a person **using** the app: an agent drives a headless browser by hand, live, and judges both whether each user story works and how it **feels**. It runs once per spec, against the running app on the integration branch tip, and leaves no test scripts behind.
@@ -176,7 +194,7 @@ Dispatch a fresh **browser agent** with pointers to the spec, the notes and the 
 
 Every `fail`, `broken` and `rough` goes to a fix implementer, as above. `fail` and `broken` are fixed and re-walked until they pass. Anything still `fail` or `broken` after the fix rounds have escalated through `fable` **stops** the spec as in stage 3, with the walk report as the comment.
 
-`rough` gets **one** fix round. The re-walk checks the fixed items and records any new `rough` it meets. What is still `rough` after that, old or new, goes to the review issue with its screenshot path, instead of into a second round. `polish` findings go straight to the review issue.
+`rough` gets **one** fix round. The re-walk checks the fixed items and records any new `rough` it meets. What is still `rough` after that, old or new, goes to the PR's `## Review` with its screenshot, instead of into a second round. `polish` findings go straight there.
 
 ### Idiot walk
 
@@ -188,27 +206,27 @@ Dispatch a fresh **idiot agent**. Its brief is the one exception to context poin
 - its **tasks**, which you write: each user story with a browser surface as the visitor's goal in their own words, with where they start and none of the steps between;
 - the report `idiot-walk` defines, in place of the 15-line report.
 
-Its findings go to one fix implementer, graded on the browser walk's scale: `lost` and `harm` are fixed and re-walked like `broken`, `stumble` gets one fix round like `rough`. Each re-walk is a fresh idiot agent on only the tasks the fixes touched. A finding the idiot's own handicaps produced on a page that is clear (your call, from its screenshot) goes to the review issue with that reason instead of to a fix.
+Its findings go to one fix implementer, graded on the browser walk's scale: `lost` and `harm` are fixed and re-walked like `broken`, `stumble` gets one fix round like `rough`. Each re-walk is a fresh idiot agent on only the tasks the fixes touched. A finding the idiot's own handicaps produced on a page that is clear (your call, from its screenshot) goes to the PR's `## Review` with that reason instead of to a fix.
 
-**Gate: the spec is verified.** The code review's findings are fixed with the full suite green after the fix. Every user story this spec delivers is `pass` or `no browser surface` (a deferred story is marked `deferred` with its issue), no finding is `broken`, and the walk report is in the PR body under `## Verified` with the open `rough` and `polish` findings listed. With `idiot-walk: true`, no idiot finding is `lost` or `harm`, and the idiot walk's outcomes follow the walk report with the open `stumble` findings listed.
+**Gate: the spec is verified.** The code review's findings are fixed with the full suite green after the fix. Every user story this spec delivers is `pass` or `no browser surface` (in a test-proven repo: has its passing test on the proof list) (a deferred story is marked `deferred` with its issue), no finding is `broken`, and the walk report or proof list is in the PR body under `## Verified` and the open `rough` and `polish` findings under `## Review`. With `idiot-walk: true`, no idiot finding is `lost` or `harm`, and the idiot walk's outcomes follow the walk report, with the open `stumble` findings under `## Review`.
 
 ## Stage 5: land
 
 You merge the spec yourself, into the base branch its PR targets. Never hand the merge back: a **Shipped** report with an unmerged PR is only for a merge the repo's rules refused.
 
 1. If the base branch moved since the last green suite, merge it into the integration branch and run the full suite again; fix what is red with the implementer whose area it is (see **Reuse**).
-2. Mark the PR ready and wait for the repo's own checks on it. A red check is fixed like a red suite.
-3. Merge the PR with the repo's usual merge method. The repo's rules bind you: where branch protection or a required review refuses the merge, leave the PR ready, and report **Shipped, unmerged** with the rule that refused it.
-4. Once merged, resolve the spec and every ticket the way the tracker closes work, delete the integration branch, and clean up every worktree.
-5. Open the spec's **review issue**, labelled `ready-for-human`, titled `Review: <spec title>` and linking the spec and the merged PR. It holds what the user never got to weigh: every assumption, every deferred story, and every open `rough`, `polish` and `stumble` finding with its screenshot path, each as a checkbox with what reversing or fixing it would take, the one-way assumptions first. It is the user's backlog for this spec, and a later run leaves it alone.
+2. Complete `## Review` in the PR body, **before the merge**. It holds what the user never got to weigh, each as a checkbox with what reversing or fixing it would take and the finding of the brief it rests on: held decisions first, linking their issue, then the assumptions, costliest to reverse first, then deferred stories, then every open `rough`, `polish` and `stumble` finding with its screenshot attached to the PR. Open no issue for the review: the PR is where the user reads it, before or after the merge, and a later run leaves it alone.
+3. Mark the PR ready and wait for the repo's own checks on it. A red check is fixed like a red suite.
+4. Merge the PR with the repo's usual merge method. The repo's rules bind you: where branch protection or a required review refuses the merge, leave the PR ready, and report **Shipped, unmerged** with the rule that refused it.
+5. Once merged, resolve the spec and every ticket the way the tracker closes work, delete the integration branch, and clean up every worktree.
 
-**Gate: the spec ships.** The PR is merged, the spec and its tickets are closed, and the review issue is open.
+**Gate: the spec ships.** The PR is merged, the spec and its tickets are closed, and the merged PR's body has its complete `## Review`.
 
 ## Report
 
 End with one of, in a few lines:
 
-- **Shipped**: the merged PR and the review issue, with the count of items on it. **Shipped, unmerged** where the repo's rules refused the merge, naming the rule.
-- **Stopped**: the chain or user story that failed, and why.
+- **Shipped**: the merged PR, with the count of items under its `## Review`. **Shipped, unmerged** where the repo's rules refused the merge, naming the rule.
+- **Stopped**: the chain or user story that failed, or the held decision at its core with its issue, and why.
 - **Waiting**: the predecessor spec this one needs under it.
 - **Prepared** (prepare mode only): the ticket count and the notes path.

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You are the **main orchestrator**. Your whole job is the **queue**: find the specs, dispatch one **spec orchestrator** per spec, and collect one report each. Everything about a spec (its body, its decisions, its tickets, its code) stays in its spec orchestrator's context and on the tracker; yours holds titles, links and outcomes.
 
-The run is **hands-off**: from invocation to the final report, nothing waits on the user, the merge included.
+The run is **hands-off**: from invocation to the final report, nothing waits on the user, the merge included. One thing is never decided for them: a big decision that evidence speaks against and no seam makes cheap is **held** in an issue, and only what depends on it stays unbuilt.
 
 The issue tracker and triage label vocabulary should have been provided to you. If they were not, end the run with that as the report: it is the one thing the run cannot decide for itself.
 
@@ -51,6 +51,6 @@ A spec orchestrator's PR is merged by the orchestrator itself (its stage 5). Aft
 
 The run is done when the queue is empty. Report one line per spec, by title:
 
-- **Shipped**: the merged PR and its review issue, with the count of items waiting on it. **Shipped, unmerged** where the repo's rules refused the merge.
-- **Stopped**: the chain or user story that failed, and why.
+- **Shipped**: the merged PR, with the count of items under its `## Review` and the held decisions by title. **Shipped, unmerged** where the repo's rules refused the merge.
+- **Stopped**: the chain or user story that failed, or the held decision at its core, and why.
 - **Waiting**: the predecessor spec it needs, which did not ship in this run.
