@@ -18,7 +18,7 @@ List the queue by title and link only; the spec orchestrator reads the body.
 
 ## Dispatch
 
-Order the queue by dependency: a spec comes after every spec it names as its predecessor (a "Follows" line) and every spec owning a ticket its tickets are blocked by. Among specs free to go, in-flight first, then oldest first. Finishing what is started comes before starting more. Specs **build** one at a time; the next spec is **prepared** meanwhile.
+Order the queue by dependency: a spec comes after every spec it names as its predecessor (a "Follows" line) and every spec owning a ticket its tickets are blocked by. Among specs free to go, in-flight first, then oldest first. Finishing what is started comes before starting more. One spec **builds**, or two that are independent (see **Two builds**); the next spec is **prepared** meanwhile.
 
 **Waiting from the tracker.** Before dispatching a spec to build, check its predecessors yourself. When one is open and did not ship in this run (stopped, waiting, or shipped unmerged), the spec is **Waiting**: record it without dispatching anything, preparer included. A waiting spec gets no tickets: tickets are cut just in time, for the spec that builds next, so the tracker never holds tickets for work that cannot start.
 
@@ -29,15 +29,17 @@ For each spec, dispatch a fresh spec orchestrator on `opus`, in its own worktree
 - the issue tracker and triage label docs you were given;
 - `mode: prepare`, for a preparer only;
 - `idiot-walk: true`, for every full-mode orchestrator, only when the user asked for an idiot walk with this run;
-- `concurrency: 1`, for a replacement after an out-of-memory death only.
+- `concurrency: <n>`, its number of slots: half of `floor(CPUs / 2)` each while two builds run, and `1` for a replacement after an out-of-memory death.
 
 **Pipeline.** Stages 1 and 2 (finalize, ticket) write only to the tracker, so they overlap a build safely:
 
 1. Dispatch the head of the queue in full mode, in the background.
-2. In the same message, dispatch the spec that builds next in `mode: prepare`, if it is not yet ticketed and no predecessor of it is open other than the build now running. Prepare nothing further down the queue. It stops after stage 2 with a **Prepared** report.
+2. In the same message, dispatch the spec that builds next in `mode: prepare`, if it is not yet ticketed and no predecessor of it is open other than a build now running. Prepare nothing further down the queue. It stops after stage 2 with a **Prepared** report.
 3. When the full-mode orchestrator reports, the next spec's full-mode orchestrator resumes at stage 3, with its refresh catching what the previous spec changed. Dispatch it together with a preparer for the spec after it.
 
-At most one build and one preparer run at a time, and at most **one spec prepared ahead** of the build. A preparer that finishes early does not free its slot: the next preparer starts only with the next build (step 3). Preparing further ahead buys nothing, since every prepared spec is refreshed before it builds, and the refresh redoes what moved. Never end your turn while one runs; the run ends only at **Finish**.
+**Two builds.** Start a second build beside the first when a prepared spec has no open predecessor, not even the running build, and at most one of the two changes screens: tests in a browser are what fills a machine, backend tests are not. Both get `concurrency`, set to half the slots; tell the first one by message when the second starts, and again when it is alone. Each lands on its own: whoever merges second takes in the first (stage 5, step 1). Never a third.
+
+At most two builds and one preparer run at a time, and at most **one spec prepared ahead** of the builds. A preparer that finishes early does not free its slot: the next preparer starts only with the next build (step 3). Preparing further ahead buys nothing, since every prepared spec is refreshed before it builds, and the refresh redoes what moved. Never end your turn while one runs; the run ends only at **Finish**.
 
 **Relay.** A report from a spec orchestrator's own worker that reaches you belongs to that orchestrator, not to you. It means the orchestrator dispatched a worker in the background against its instructions. Forward it to the orchestrator in one message: the worker's tip, its pass or fail, and the path of a file holding the full report. Don't restate the report, and don't post a status line to the user for each worker event: report only when a spec's state changes (shipped, stopped, waiting, prepared, or a failed gate).
 

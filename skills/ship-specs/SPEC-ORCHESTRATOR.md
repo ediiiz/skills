@@ -24,7 +24,12 @@ Brief every worker with **context pointers** (the spec, tickets, notes, commits)
 
 Start from the remote, never a local ref: `git fetch`, then compare against, branch from and read code at `origin/<base>`. A worktree you were handed may sit far behind it; reset it to `origin/<base>` before reading anything, if it holds no work of its own.
 
-**Concurrency.** Every worker that runs tests compiles, typechecks, and holds a database connection, a test process and often a browser — competing for both CPU and memory. Before each wave, check host CPUs (`nproc` on Linux, `sysctl -n hw.ncpu` on macOS) and `MemAvailable` from `/proc/meminfo` (on Linux), and compute the wave cap: `max(1, min(floor(CPUs / 4), floor(MemAvailable / 3 GB)))` (or `max(1, floor(CPUs / 4))` where `/proc/meminfo` is absent). Dispatch at most that many test-running workers in one wave; the rest wait for the next wave. With `concurrency: 1` in your brief, dispatch one at a time. Never run the full suite at the same time as a browser walk, an idiot walk or a wave: they compete for CPU and memory and make each other's tests flaky.
+**Concurrency.** What a worker's tests need decides how many run at once, so weigh each chain before a wave. The machine has `floor(CPUs / 2)` **slots** (`nproc`, or `sysctl -n hw.ncpu` on macOS):
+
+- a **backend** chain (logic, database, API, jobs; no browser in its tests) takes 1 slot and needs 1 GB free;
+- a **browser** chain (component tests, page tests, anything that starts a browser) takes 2 slots and needs 3 GB free.
+
+Fill a wave until the slots or `MemAvailable` (`/proc/meminfo`, on Linux) run out; always at least one chain. `concurrency: <n>` in your brief is your number of slots instead. Every chain in the wave shares the repo's test services: a red that shows only under load (a timeout, a refused connection, a database in recovery) is the wave being too wide. Halve the slots for the rest of the spec, rerun it, and name the limit in your report. Never run the full suite at the same time as a browser walk, an idiot walk or a wave with a browser chain: they make each other's tests flaky.
 
 A fix of a few lines, such as an unused export or a renamed import, you make yourself on the integration branch, with its merge check. A worker costs more than that fix.
 
@@ -80,7 +85,7 @@ A spec and its tickets describe the codebase as it stood when they were written,
 
 ## Base
 
-A spec that builds on another spec's work needs that work under it. Every spec that ships is merged, so the base branch already holds it. Check it before your first write, in full mode: where the spec is blocked by, or names as its predecessor, a spec that is still open, it cannot be built yet. Write nothing (no claim, no grill, no tickets) and report **Waiting**, naming the predecessor. Tickets are cut just in time, so a blocked spec never fills the tracker. In prepare mode the one open predecessor allowed is the spec building now; any other open predecessor is the same **Waiting**. Never branch from, or open a PR against, another spec's unmerged integration branch.
+A spec that builds on another spec's work needs that work under it. Every spec that ships is merged, so the base branch already holds it. Check it before your first write, in full mode: where the spec is blocked by, or names as its predecessor, a spec that is still open, it cannot be built yet. Write nothing (no claim, no grill, no tickets) and report **Waiting**, naming the predecessor. Tickets are cut just in time, so a blocked spec never fills the tracker. In prepare mode an open predecessor is allowed only while it is building now; any other open predecessor is the same **Waiting**. Never branch from, or open a PR against, another spec's unmerged integration branch.
 
 ## Stage 1: finalize
 
@@ -146,7 +151,7 @@ Cut the unbuilt task graph into chains and write out the chain plan before dispa
 - A ticket with blockers in two chains starts a new chain, which enters the **frontier** once all its blockers have merged.
 - A chain holds at most three tickets; a longer linear run is cut into consecutive chains.
 
-For each **wave**, check the wave cap (see **Concurrency**), pick up to that many chains from the frontier — longest downstream critical path first — and give each chosen chain **one** chain implementer, in a single message of foreground calls: a finished implementer whose area it continues (see **Reuse**), else a fresh one. Leave any remaining frontier chains for the next wave.
+For each **wave**, count the free slots (see **Concurrency**), pick the chains that fit from the frontier — longest downstream critical path first — and give each chosen chain **one** chain implementer, in a single message of foreground calls: a finished implementer whose area it continues (see **Reuse**), else a fresh one. Leave any remaining frontier chains for the next wave.
 
 Each chain implementer's brief gives pointers to the spec, **all of its chain's tickets in order**, the notes, the integration branch, and for a ticket that touches a screen, that screen's design in the repo, named as binding. In that single session it:
 
@@ -214,7 +219,7 @@ Its findings go to one fix implementer, graded on the browser walk's scale: `los
 
 You merge the spec yourself, into the base branch its PR targets. Never hand the merge back: a **Shipped** report with an unmerged PR is only for a merge the repo's rules refused.
 
-1. If the base branch moved since the last green suite, merge it into the integration branch and run the full suite again; fix what is red with the implementer whose area it is (see **Reuse**).
+1. If the base branch moved since the last green suite, merge it into the integration branch, generate this spec's unreleased migrations anew on top of the ones that landed, and run the full suite again; fix what is red with the implementer whose area it is (see **Reuse**).
 2. Complete `## Review` in the PR body, **before the merge**. It holds what the user never got to weigh, each as a checkbox with what reversing or fixing it would take and the finding of the brief it rests on: held decisions first, linking their issue, then the assumptions, costliest to reverse first, then deferred stories, then every open `rough`, `polish` and `stumble` finding with its screenshot attached to the PR. Open no issue for the review: the PR is where the user reads it, before or after the merge, and a later run leaves it alone.
 3. Mark the PR ready and wait for the repo's own checks on it. A red check is fixed like a red suite.
 4. Merge the PR with the repo's usual merge method. The repo's rules bind you: where branch protection or a required review refuses the merge, leave the PR ready, and report **Shipped, unmerged** with the rule that refused it.
