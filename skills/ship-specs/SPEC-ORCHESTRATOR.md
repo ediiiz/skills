@@ -156,7 +156,7 @@ For each **wave**, count the free slots (see **Concurrency**), pick the chains t
 Each chain implementer's brief gives pointers to the spec, **all of its chain's tickets in order**, the notes, the integration branch, and for a ticket that touches a screen, that screen's design in the repo, named as binding. In that single session it:
 
 1. confirms its worktree is based on the integration branch tip (resetting onto it if not);
-2. for each ticket in its chain, in order: first writes every acceptance criterion that a test can prove as a **todo test** (`test.todo("#<ticket> <criterion>")` or the runner's equivalent) where its test will live, and takes over a todo the repo already holds for it. Then it calls the Skill tool with `tdd` to build the ticket, turning one todo after the other into a real test, (running typechecking and the test files it touches) and commits the ticket as its own commit naming the ticket;
+2. for each ticket in its chain, in order: first writes every acceptance criterion that a test can prove as a **todo test** (`test.todo("#<ticket> <criterion>")` or the runner's equivalent) where its test will live, and takes over a todo the repo already holds for it. Then it calls the Skill tool with `tdd` to build the ticket, turning one todo after the other into a real test (running typechecking and the test files it touches) and commits the ticket as its own commit naming the ticket;
 3. runs **Merge** below after its last ticket.
 
 If a chain implementer stops partway through its chain or needs a non-failure follow-up on the same branch (such as completing a remaining ticket in its chain), **resume that same agent session** instead of starting a new one. Only a failed chain escalates to a fresh session one model up (see **Models**).
